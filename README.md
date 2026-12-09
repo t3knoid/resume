@@ -372,7 +372,11 @@ Many applicant tracking systems, SmartRecruiters among them, parse a Word file m
 - **One column of plain paragraphs:** no tables, text boxes, columns, images, or shapes
 - **Contact details in the body**, one per line, never in Word headers/footers (which many parsers skip)
 - **Built-in Word styles** for structure: `Heading 1` for sections, `Heading 2` for job titles
-- **Import-safe bullets and paragraphs** (applies to the PDF too): bullets are a typed `•` plus one space with no hanging indent, and the official title and company description form one paragraph of full sentences. SmartRecruiters flattens each job's description to plain text, where Word list tabs, non-breaking spaces and the indent of wrapped lines turned into runs of spaces (`*      Automated … in   network`), and separate paragraphs were glued together (`EngineerTCDI`)
+- **Import-safe bullets and paragraphs** (applies to the PDF too). SmartRecruiters re-wraps each job's description, joins the wrapped lines with nothing between them, and turns each line's indent into spaces. Earlier versions came through as `*      Automated … in   network` (wide indent) and then `innetworkinventory` (no indent), with separate paragraphs glued together (`EngineerTCDI`). So:
+  - Bullets are a typed `•` plus one space, not Word list bullets (which add a tab).
+  - Body text has a 6.5pt hanging indent (about one character), so each wrap comes back as exactly one space.
+  - In the PDF, hyphenated words never break across lines, so a wrap can't produce `version- controlled`. (The DOCX keeps ordinary hyphens: Word's non-breaking hyphen is not text in the file, and parsers that read the file directly could drop it.)
+  - The official title and company description are one paragraph of full sentences.
 - **Standard section names:** Professional Summary, Work Experience, Core Skills, Education
 - **Plain formatting:** Calibri, black text, US Letter, 0.6"/0.7" margins; section rules are paragraph borders, not drawn lines
 - **Full, clickable URLs** for LinkedIn, GitHub, portfolio, and home lab docs

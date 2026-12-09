@@ -6,9 +6,11 @@ parse most reliably:
 - One column of plain paragraphs: no tables, text boxes, columns, images or shapes.
 - Contact details in the document body, not in Word headers/footers (many parsers skip those).
 - Word's built-in Heading 1 / Heading 2 styles, so sections and job titles are real structure.
-- Bullets typed as "• " with no indent. Importers such as SmartRecruiters convert the file to
-  text, and Word list bullets come out as a tab plus spaces, while a hanging indent turns every
-  wrapped line into a run of spaces mid-sentence ("in   network").
+- Bullets typed as "• ", not Word list bullets, which importers turn into a tab plus spaces.
+- A hanging indent of about one character on body text. SmartRecruiters re-wraps the text,
+  joins the wrapped lines with nothing between them, and turns a line's indent into spaces:
+  no indent merges the words at each wrap ("innetwork"), a wide one leaves gaps
+  ("in   network"), and about one character gives a single space.
 - Standard section names (Professional Summary, Work Experience, Core Skills, Education).
 - A common font (Calibri), black text, US Letter page, no decorative characters.
 - Profile URLs written out in full and linked, and document title/author metadata set.
@@ -29,6 +31,8 @@ DEFAULT_INPUT = "resume_ats.html"
 DEFAULT_OUTPUT = "resume_ats.docx"
 
 FONT = "Calibri"
+# About one character at 10.5pt (see module docstring); same as the PDF (html_to_ats_resume.py)
+HANGING_INDENT = Pt(6.5)
 BLACK = RGBColor(0, 0, 0)
 BULLET = "\u2022 "
 
@@ -89,6 +93,8 @@ def setup_document() -> Document:
     normal = styles["Normal"]
     set_font(normal, 10.5)
     set_spacing(normal, 0, 2)
+    normal.paragraph_format.left_indent = HANGING_INDENT
+    normal.paragraph_format.first_line_indent = -HANGING_INDENT
     # Mark the text as US English so spelling/parsing tools treat it consistently
     lang = OxmlElement("w:lang")
     lang.set(qn("w:val"), "en-US")
@@ -96,6 +102,8 @@ def setup_document() -> Document:
 
     name_style = styles.add_style("Resume Name", WD_STYLE_TYPE.PARAGRAPH)
     name_style.base_style = normal
+    name_style.paragraph_format.left_indent = Inches(0)
+    name_style.paragraph_format.first_line_indent = Inches(0)
     set_font(name_style, 18, bold=True)
     set_spacing(name_style, 0, 2)
 
@@ -110,13 +118,13 @@ def setup_document() -> Document:
     set_spacing(h2, 8, 0)
     h2.paragraph_format.keep_with_next = True
 
-    # Not Word's List Bullet: its numbering adds a tab and a hanging indent (see module docstring)
+    # Not Word's List Bullet: its numbering adds a tab and a wide hanging indent (see module docstring)
     bullet = styles.add_style("Resume Bullet", WD_STYLE_TYPE.PARAGRAPH)
     bullet.base_style = normal
     set_font(bullet, 10.5)
     set_spacing(bullet, 0, 2)
-    bullet.paragraph_format.left_indent = Inches(0)
-    bullet.paragraph_format.first_line_indent = Inches(0)
+    bullet.paragraph_format.left_indent = HANGING_INDENT
+    bullet.paragraph_format.first_line_indent = -HANGING_INDENT
 
     return doc
 

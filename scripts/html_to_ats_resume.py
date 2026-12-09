@@ -12,14 +12,20 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height
 h1 { font-size: 18pt; margin: 0 0 2pt; }
 h2 { font-size: 12pt; text-transform: uppercase; border-bottom: 1px solid #000; margin: 12pt 0 4pt; }
 h3 { font-size: 11pt; margin: 8pt 0 0; }
+/* Hanging indent of about one character on body text. SmartRecruiters re-wraps the text, joins
+   the wrapped lines with nothing between them, and turns a line's indent into spaces. With
+   no indent, words at each wrap merge ("innetwork"); a wide one leaves gaps ("in   network").
+   About one character of indent gives one space, and lines bullet text up after the bullet. */
+p, li { padding-left: 6.5pt; text-indent: -6.5pt; }
 p { margin: 0 0 2pt; }
-/* No hanging indent: wrapped lines start at the same x as the bullet. ATS importers such as
-   SmartRecruiters turn the indent of a wrapped line into runs of spaces mid-sentence. */
 ul { margin: 2pt 0 4pt; padding-left: 0; list-style: none; }
 /* Inline bullet (not a list marker) so text extraction keeps it beside its item;
    one ordinary space after it, not non-breaking spaces that importers widen */
 li { margin-bottom: 2pt; }
 li::before { content: "\\2022\\0020"; }
+/* Hyphenated words never break across lines: with the indent above, a wrap after a hyphen
+   would come back from SmartRecruiters as "version- controlled" */
+.nw { white-space: nowrap; }
 a { color: #000; text-decoration: none; }
 """
 
@@ -30,6 +36,23 @@ def clean_text(text):
 def as_sentence(text):
     """End text with sentence punctuation, so importers that join paragraphs keep them apart."""
     return text if not text or text[-1] in ".!?" else text + "."
+
+
+HYPHENATED = re.compile(r"\S*\w-\w\S*")
+
+
+def fill(soup, tag, text):
+    """Set tag's text, wrapping hyphenated words in a no-wrap span (see .nw in ATS_CSS)."""
+    pos = 0
+    for m in HYPHENATED.finditer(text):
+        if m.start() > pos:
+            tag.append(NavigableString(text[pos:m.start()]))
+        span = soup.new_tag("span", attrs={"class": "nw"})
+        span.string = m.group()
+        tag.append(span)
+        pos = m.end()
+    if pos < len(text):
+        tag.append(NavigableString(text[pos:]))
 
 
 def extract_list_items(section):
@@ -130,7 +153,7 @@ def main():
         sec.append(h2)
 
         p = ats.new_tag("p")
-        p.string = clean_text(summary_section.get_text())
+        fill(ats, p, clean_text(summary_section.get_text()))
         sec.append(p)
         body.append(sec)
 
@@ -174,14 +197,14 @@ def main():
         about = [as_sentence(clean_text(el.get_text())) for el in (official, desc) if el]
         if about:
             d = ats.new_tag("p")
-            d.string = " ".join(about)
+            fill(ats, d, " ".join(about))
             work_section.append(d)
 
         if responsibilities:
             ul = ats.new_tag("ul")
             for li in extract_list_items(responsibilities):
                 li_tag = ats.new_tag("li")
-                li_tag.string = li
+                fill(ats, li_tag, li)
                 ul.append(li_tag)
             work_section.append(ul)
 
@@ -198,7 +221,7 @@ def main():
         ul = ats.new_tag("ul")
         for li in extract_list_items(skills_section):
             li_tag = ats.new_tag("li")
-            li_tag.string = li
+            fill(ats, li_tag, li)
             ul.append(li_tag)
         sec.append(ul)
         body.append(sec)
@@ -223,7 +246,7 @@ def main():
         ul = ats.new_tag("ul")
         for li in extract_list_items(homelab_section):
             li_tag = ats.new_tag("li")
-            li_tag.string = li
+            fill(ats, li_tag, li)
             ul.append(li_tag)
         sec.append(ul)
         body.append(sec)
