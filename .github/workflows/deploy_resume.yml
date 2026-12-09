@@ -11,30 +11,32 @@ on:
       - '.vscode/**'
   workflow_dispatch:
 
+# Least privilege by default; each job asks for what it needs
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Builds the resumes, uploads them to Azure, commits index.html, and uploads the Pages
+  # artifact. Deployment is a separate job: deploy-pages can miss an artifact uploaded
+  # earlier in the same job ("No artifacts named github-pages were found").
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # push the updated index.html
+      pages: read       # configure-pages reads the Pages site settings
 
     steps:
       # Step 1: Checkout the repository
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Step 2: Set up Python
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -87,9 +89,9 @@ jobs:
             git push
           fi
 
-      # Step 9: Prepare and deploy GitHub Pages artifact
+      # Step 9: Prepare and upload the GitHub Pages artifact
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Prepare Pages artifact
         run: |
@@ -99,10 +101,22 @@ jobs:
           cp -R assets dist/assets
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: './dist'
 
+  # Step 10: Deploy the artifact uploaded by the build job
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # create the Pages deployment
+      id-token: write   # verify the deployment source (OIDC)
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

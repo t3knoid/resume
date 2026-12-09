@@ -219,6 +219,8 @@ The automated workflow:
 - Commits the updated `index.html` (last-updated date, download links)  
 - Deploys the site to GitHub Pages  
 
+It runs as two jobs: `build` does everything above up to uploading the Pages artifact, and `deploy` (`needs: build`) publishes it. Deploying in a separate job avoids an intermittent `deploy-pages` failure ("No artifacts named github-pages were found") when the artifact is uploaded in the same job. `static.yml`, a manual redeploy without regenerating the résumés, uses the same two-job layout.
+
 Required secrets:
 
 - `AZURE_STORAGE_CONNECTION_STRING`  
