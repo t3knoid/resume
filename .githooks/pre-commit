@@ -1,4 +1,12 @@
 #!/usr/bin/env sh
+# Pre-commit checks. Each check reads the STAGED version of a file (what will be
+# committed), not the working tree, so unstaged edits can't hide or cause errors.
+#
+#   1. index.html must pass html-validate.
+#   2. Staged Python scripts must parse (syntax check).
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+# Bypass once (not recommended):  git commit --no-verify
 set -eu
 
 # VS Code SCM and other GUI clients may run hooks with a minimal PATH.
@@ -21,23 +29,64 @@ if ! command -v node >/dev/null 2>&1; then
 	fi
 fi
 
-# Validate the main resume HTML before allowing a commit.
-if ! command -v node >/dev/null 2>&1; then
-	echo "ERROR: Node.js is required for pre-commit HTML validation." >&2
-	echo "On Windows, ensure Node is installed and available to Git/VS Code (not only an interactive shell)." >&2
-	echo "Install Node.js, then retry commit." >&2
-	echo "Bypass once (not recommended): git commit --no-verify" >&2
-	exit 1
+failed=0
+
+# ----- 1. HTML validation of the staged index.html -----
+# Only when this commit changes index.html: an unstaged index.html is the already
+# committed version, so validating it would block commits that never touch it.
+if [ -n "$(git diff --cached --name-only --diff-filter=ACMR -- index.html)" ]; then
+	if ! command -v node >/dev/null 2>&1; then
+		echo "ERROR: Node.js is required for pre-commit HTML validation." >&2
+		echo "On Windows, ensure Node is installed and available to Git/VS Code (not only an interactive shell)." >&2
+		echo "Bypass once (not recommended): git commit --no-verify" >&2
+		exit 1
+	fi
+
+	if command -v npx >/dev/null 2>&1; then
+		validate="npx --yes html-validate"
+	elif command -v npm >/dev/null 2>&1; then
+		validate="npm exec --yes html-validate --"
+	else
+		echo "ERROR: npm/npx not found. Install a full Node.js distribution." >&2
+		echo "Bypass once (not recommended): git commit --no-verify" >&2
+		exit 1
+	fi
+
+	echo "pre-commit: validating staged index.html..."
+	if ! git show :index.html | $validate --stdin --stdin-filename=index.html; then
+		echo "ERROR: index.html has HTML validation errors (see above). Fix them and re-stage." >&2
+		failed=1
+	fi
 fi
 
-if command -v npx >/dev/null 2>&1; then
-	echo "Running HTML validation for index.html (npx)..."
-	npx --yes html-validate index.html
-elif command -v npm >/dev/null 2>&1; then
-	echo "Running HTML validation for index.html (npm exec)..."
-	npm exec --yes html-validate index.html
-else
-	echo "ERROR: npm/npx not found. Install a full Node.js distribution." >&2
-	echo "Bypass once (not recommended): git commit --no-verify" >&2
+# ----- 2. Syntax check of staged Python files -----
+py_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.py')
+if [ -n "$py_files" ]; then
+	python=""
+	# 'python3' on Windows may be the Microsoft Store stub, so test that each one runs.
+	for candidate in python3 python py; do
+		if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "pass" >/dev/null 2>&1; then
+			python="$candidate"
+			break
+		fi
+	done
+	if [ -z "$python" ]; then
+		echo "ERROR: Python is required to check staged .py files." >&2
+		echo "Bypass once (not recommended): git commit --no-verify" >&2
+		exit 1
+	fi
+
+	echo "pre-commit: checking Python syntax..."
+	for f in $py_files; do
+		if ! git show ":$f" | "$python" -c "import ast, sys; ast.parse(sys.stdin.buffer.read(), filename=sys.argv[1])" "$f"; then
+			echo "ERROR: $f has a Python syntax error (see above)." >&2
+			failed=1
+		fi
+	done
+fi
+
+if [ "$failed" -ne 0 ]; then
+	echo "Commit aborted by pre-commit checks." >&2
 	exit 1
 fi
+echo "pre-commit: all checks passed."
