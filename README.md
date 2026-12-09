@@ -371,7 +371,8 @@ Many applicant tracking systems, SmartRecruiters among them, parse a Word file m
 
 - **One column of plain paragraphs:** no tables, text boxes, columns, images, or shapes
 - **Contact details in the body**, one per line, never in Word headers/footers (which many parsers skip)
-- **Built-in Word styles** for structure: `Heading 1` for sections, `Heading 2` for job titles, `List Bullet` for bullets
+- **Built-in Word styles** for structure: `Heading 1` for sections, `Heading 2` for job titles
+- **Import-safe bullets and paragraphs** (applies to the PDF too): bullets are a typed `•` plus one space with no hanging indent, and the official title and company description form one paragraph of full sentences. SmartRecruiters flattens each job's description to plain text, where Word list tabs, non-breaking spaces and the indent of wrapped lines turned into runs of spaces (`*      Automated … in   network`), and separate paragraphs were glued together (`EngineerTCDI`)
 - **Standard section names:** Professional Summary, Work Experience, Core Skills, Education
 - **Plain formatting:** Calibri, black text, US Letter, 0.6"/0.7" margins; section rules are paragraph borders, not drawn lines
 - **Full, clickable URLs** for LinkedIn, GitHub, portfolio, and home lab docs

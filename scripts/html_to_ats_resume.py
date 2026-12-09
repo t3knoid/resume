@@ -13,15 +13,23 @@ h1 { font-size: 18pt; margin: 0 0 2pt; }
 h2 { font-size: 12pt; text-transform: uppercase; border-bottom: 1px solid #000; margin: 12pt 0 4pt; }
 h3 { font-size: 11pt; margin: 8pt 0 0; }
 p { margin: 0 0 2pt; }
-ul { margin: 2pt 0 4pt; padding-left: 16pt; list-style: none; }
-/* Inline bullet (not a list marker) so text extraction keeps it beside its item */
-li { margin-bottom: 2pt; text-indent: -9pt; }
-li::before { content: "\\2022\\00a0\\00a0"; }
+/* No hanging indent: wrapped lines start at the same x as the bullet. ATS importers such as
+   SmartRecruiters turn the indent of a wrapped line into runs of spaces mid-sentence. */
+ul { margin: 2pt 0 4pt; padding-left: 0; list-style: none; }
+/* Inline bullet (not a list marker) so text extraction keeps it beside its item;
+   one ordinary space after it, not non-breaking spaces that importers widen */
+li { margin-bottom: 2pt; }
+li::before { content: "\\2022\\0020"; }
 a { color: #000; text-decoration: none; }
 """
 
 def clean_text(text):
     return re.sub(r"\s+", " ", text.strip())
+
+
+def as_sentence(text):
+    """End text with sentence punctuation, so importers that join paragraphs keep them apart."""
+    return text if not text or text[-1] in ".!?" else text + "."
 
 
 def extract_list_items(section):
@@ -160,15 +168,13 @@ def main():
         p.string = " | ".join(meta)
         work_section.append(p)
 
+        # Official title and company description share one paragraph, each a full sentence:
+        # SmartRecruiters joins separate paragraphs with no space ("EngineerTCDI is ...")
         official = item.select_one(".resume-official-title")
-        if official:
-            o = ats.new_tag("p")
-            o.string = clean_text(official.get_text())
-            work_section.append(o)
-
-        if desc:
+        about = [as_sentence(clean_text(el.get_text())) for el in (official, desc) if el]
+        if about:
             d = ats.new_tag("p")
-            d.string = clean_text(desc.get_text())
+            d.string = " ".join(about)
             work_section.append(d)
 
         if responsibilities:

@@ -5,8 +5,10 @@ parse most reliably:
 
 - One column of plain paragraphs: no tables, text boxes, columns, images or shapes.
 - Contact details in the document body, not in Word headers/footers (many parsers skip those).
-- Word's built-in Heading 1 / Heading 2 / List Bullet styles, so sections, job titles and
-  bullets are real structure, not just formatting.
+- Word's built-in Heading 1 / Heading 2 styles, so sections and job titles are real structure.
+- Bullets typed as "• " with no indent. Importers such as SmartRecruiters convert the file to
+  text, and Word list bullets come out as a tab plus spaces, while a hanging indent turns every
+  wrapped line into a run of spaces mid-sentence ("in   network").
 - Standard section names (Professional Summary, Work Experience, Core Skills, Education).
 - A common font (Calibri), black text, US Letter page, no decorative characters.
 - Profile URLs written out in full and linked, and document title/author metadata set.
@@ -28,6 +30,7 @@ DEFAULT_OUTPUT = "resume_ats.docx"
 
 FONT = "Calibri"
 BLACK = RGBColor(0, 0, 0)
+BULLET = "\u2022 "
 
 
 def clean_text(text: str) -> str:
@@ -107,9 +110,13 @@ def setup_document() -> Document:
     set_spacing(h2, 8, 0)
     h2.paragraph_format.keep_with_next = True
 
-    bullet = styles["List Bullet"]
+    # Not Word's List Bullet: its numbering adds a tab and a hanging indent (see module docstring)
+    bullet = styles.add_style("Resume Bullet", WD_STYLE_TYPE.PARAGRAPH)
+    bullet.base_style = normal
     set_font(bullet, 10.5)
     set_spacing(bullet, 0, 2)
+    bullet.paragraph_format.left_indent = Inches(0)
+    bullet.paragraph_format.first_line_indent = Inches(0)
 
     return doc
 
@@ -166,7 +173,9 @@ def add_block(doc, el) -> None:
             add_inline(doc.add_paragraph(), line)
     elif el.name == "ul":
         for li in el.find_all("li", recursive=False):
-            add_inline(doc.add_paragraph(style="List Bullet"), li)
+            paragraph = doc.add_paragraph(style="Resume Bullet")
+            paragraph.add_run(BULLET)
+            add_inline(paragraph, li)
     else:
         # header/section wrappers: walk their children in order
         for child in el.children:
