@@ -4,6 +4,7 @@ import sys
 import base64
 import posixpath
 import copy
+import shutil
 import argparse
 import datetime
 from typing import Optional
@@ -11,6 +12,8 @@ from typing import Optional
 from azure.storage.blob import BlobServiceClient, ContentSettings
 from weasyprint import HTML
 from bs4 import BeautifulSoup
+from bs4.dammit import EntitySubstitution
+from bs4.formatter import HTMLFormatter
 
 
 def is_github_actions() -> bool:
@@ -24,6 +27,16 @@ def should_skip_upload(cli_no_upload: bool) -> bool:
 def read_html(path: str) -> str:
     with open(path, 'r', encoding='utf-8') as f:
         return f.read()
+
+
+# Like BeautifulSoup's default ("minimal") output, but void elements are written HTML-style
+# (<meta ...>) instead of XHTML-style (<meta .../>), which html-validate rejects (void-style).
+HTML5_FORMATTER = HTMLFormatter(entity_substitution=EntitySubstitution.substitute_xml,
+                                void_element_close_prefix=None)
+
+
+def serialize_html(soup: BeautifulSoup) -> str:
+    return soup.decode(formatter=HTML5_FORMATTER)
 
 
 def write_html(path: str, html: str) -> None:
@@ -48,9 +61,9 @@ def update_last_updated(soup: BeautifulSoup, now: datetime.datetime) -> bool:
     return True
 
 
-def update_download_link(soup: BeautifulSoup, blob_name: str) -> bool:
-    """Point the obfuscated download link at blob_name, keeping its base URL."""
-    link = soup.find(id='download-resume')
+def update_download_link(soup: BeautifulSoup, blob_name: str, link_id: str = 'download-resume') -> bool:
+    """Point the obfuscated download link link_id at blob_name, keeping its base URL."""
+    link = soup.find(id=link_id)
     if not link or not link.get('data-resume'):
         return False
     current = base64.b64decode(link['data-resume']).decode('utf-8')
@@ -96,36 +109,36 @@ def generate_pdf(html_path: str, pdf_path: str, html_string: Optional[str] = Non
 AZURE_ROBOTS_TXT = "User-agent: *\nDisallow: /\n"
 
 
-def pdf_content_settings(download_name: str) -> ContentSettings:
+PDF_CONTENT_TYPE = 'application/pdf'
+DOCX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+
+def download_content_settings(content_type: str, download_name: str) -> ContentSettings:
     # Make browsers save the file (with a clean name) instead of opening it inline.
-    return ContentSettings(content_type='application/pdf',
+    return ContentSettings(content_type=content_type,
                            content_disposition=f'attachment; filename="{download_name}"')
 
 
-def upload_to_azure(connection_string: str, container_name: str, pdf_path: str, upload_latest: bool = True, latest_file_path: str = None, latest_blob_name: str = None, download_name: str = 'Resume.pdf') -> None:
+def upload_to_azure(connection_string: str, container_name: str, files: list) -> None:
+    """Upload robots.txt plus each (local_path, blob_name, content_type, download_name) in files."""
     blob_service_client = BlobServiceClient.from_connection_string(connection_string)
     container_client = blob_service_client.get_container_client(container_name)
-    # robots.txt must live on the same host as the PDFs for crawlers to honor it
+    # robots.txt must live on the same host as the resumes for crawlers to honor it
     container_client.upload_blob(name='robots.txt', data=AZURE_ROBOTS_TXT.encode('utf-8'), overwrite=True,
                                  content_settings=ContentSettings(content_type='text/plain'))
-    # upload dated PDF
-    with open(pdf_path, 'rb') as data:
-        container_client.upload_blob(name=os.path.basename(pdf_path), data=data, overwrite=True,
-                                     content_settings=pdf_content_settings(download_name))
-    # upload latest if requested (using a separate latest file)
-    if upload_latest and latest_file_path and latest_blob_name:
-        with open(latest_file_path, 'rb') as data:
-            container_client.upload_blob(name=latest_blob_name, data=data, overwrite=True,
-                                         content_settings=pdf_content_settings(download_name))
+    for local_path, blob_name, content_type, download_name in files:
+        with open(local_path, 'rb') as data:
+            container_client.upload_blob(name=blob_name, data=data, overwrite=True,
+                                         content_settings=download_content_settings(content_type, download_name))
+        print(f"Uploaded {local_path} as {blob_name} to container {container_name}")
 
 
-def write_github_outputs(pdf_name: str, latest_uploaded: bool = True, latest_name: str = None) -> None:
+def write_github_outputs(outputs: dict) -> None:
     gha_out = os.environ.get('GITHUB_OUTPUT')
     if gha_out:
         with open(gha_out, 'a') as gh:
-            gh.write(f"dated_pdf={pdf_name}\n")
-            if latest_uploaded and latest_name:
-                gh.write(f"latest_pdf={latest_name}\n")
+            for key, value in outputs.items():
+                gh.write(f"{key}={value}\n")
 
 
 def parse_args(argv=None):
@@ -144,6 +157,10 @@ def parse_args(argv=None):
         default=None,
         help='HTML file to render as the PDF, used as-is (e.g. resume_ats.html). '
              'Default: render --html with contact details injected')
+    parser.add_argument(
+        '--docx',
+        default=None,
+        help='Word resume to publish next to the PDF (e.g. resume_ats.docx, from html_to_docx.py)')
     parser.add_argument(
         '--out', default=None,
         help='Output PDF filename (optional)')
@@ -186,6 +203,14 @@ def main(argv: Optional[list] = None) -> int:
     latest_blob_name = os.path.basename(latest_pdf_file)
     upload_latest = True
 
+    # The Word resume gets the same names as the PDF, with a .docx extension
+    def as_docx(name: str) -> str:
+        return os.path.splitext(name)[0] + '.docx'
+
+    resume_docx_file = as_docx(resume_pdf_file) if args.docx else None
+    latest_docx_file = as_docx(latest_pdf_file) if args.docx else None
+    docx_download_name = as_docx(download_name)
+
     try:
         html = read_html(html_file)
         soup = parse_html(html)
@@ -197,8 +222,11 @@ def main(argv: Optional[list] = None) -> int:
         if update_download_link(soup, latest_blob_name):
             changed = True
             print(f'Pointed download link at {latest_blob_name}')
+        if args.docx and update_download_link(soup, os.path.basename(latest_docx_file), 'download-resume-docx'):
+            changed = True
+            print(f'Pointed Word download link at {os.path.basename(latest_docx_file)}')
         if changed:
-            write_html(html_file, str(soup))
+            write_html(html_file, serialize_html(soup))
         # Contact details go only into the PDF; index.html is never written with them.
         contact = contact_from_env()
         missing = [k for k, v in contact.items() if not v]
@@ -226,6 +254,15 @@ def main(argv: Optional[list] = None) -> int:
         print(f'Error generating PDF: {e}')
         return 1
 
+    if args.docx:
+        try:
+            shutil.copyfile(args.docx, resume_docx_file)
+            shutil.copyfile(args.docx, latest_docx_file)
+            print(f'Prepared DOCX: {resume_docx_file}, {latest_docx_file}')
+        except Exception as e:
+            print(f'Error preparing DOCX: {e}')
+            return 1
+
     no_upload = should_skip_upload(args.no_upload)
     if no_upload:
         print('Skipping upload (no-upload requested).')
@@ -237,16 +274,24 @@ def main(argv: Optional[list] = None) -> int:
         print('AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER not set; skipping upload.')
         return 0
 
+    files = [(resume_pdf_file, os.path.basename(resume_pdf_file), PDF_CONTENT_TYPE, download_name)]
+    outputs = {'dated_pdf': resume_pdf_file}
+    if upload_latest:
+        files.append((latest_pdf_file, latest_blob_name, PDF_CONTENT_TYPE, download_name))
+        outputs['latest_pdf'] = latest_blob_name
+    if args.docx:
+        files.append((resume_docx_file, os.path.basename(resume_docx_file), DOCX_CONTENT_TYPE, docx_download_name))
+        files.append((latest_docx_file, os.path.basename(latest_docx_file), DOCX_CONTENT_TYPE, docx_download_name))
+        outputs['dated_docx'] = resume_docx_file
+        outputs['latest_docx'] = os.path.basename(latest_docx_file)
+
     try:
-        upload_to_azure(conn, container, resume_pdf_file, upload_latest=upload_latest, latest_file_path=latest_pdf_file, latest_blob_name=latest_blob_name, download_name=download_name)
-        print(f"Uploaded {resume_pdf_file} to container {container}")
-        if upload_latest:
-            print(f"Uploaded latest as {latest_blob_name}")
+        upload_to_azure(conn, container, files)
         if is_github_actions():
-            write_github_outputs(resume_pdf_file, latest_uploaded=upload_latest, latest_name=latest_blob_name)
+            write_github_outputs(outputs)
         return 0
     except Exception as e:
-        print(f'Error uploading PDF: {e}')
+        print(f'Error uploading resume files: {e}')
         return 1
 
 

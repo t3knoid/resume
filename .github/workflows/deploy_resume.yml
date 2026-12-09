@@ -1,4 +1,4 @@
-name: Generate PDF of Resume and upload to Azure Storage
+name: Generate PDF and DOCX of Resume and upload to Azure Storage
 
 on:
   push:
@@ -51,9 +51,13 @@ jobs:
           RESUME_PHONE: ${{ secrets.RESUME_PHONE }}
         run: python3 scripts/html_to_ats_resume.py -i index.html -o resume_ats.html
 
-      # Step 5: Render the ATS resume to PDF, upload it to Azure Storage, and point
-      # index.html's download link at it (no PDF of the styled page is produced)
-      - name: Generate and Upload ATS PDF
+      # Step 5: Build the ATS-friendly Word resume from the same ATS HTML
+      - name: Generate ATS Resume DOCX
+        run: python3 scripts/html_to_docx.py -i resume_ats.html -o resume_ats.docx
+
+      # Step 6: Render the ATS resume to PDF, upload the PDF and DOCX to Azure Storage, and
+      # point index.html's download links at them (no PDF of the styled page is produced)
+      - name: Generate and Upload ATS PDF and DOCX
         id: pdfgen
         env:
           AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
@@ -61,9 +65,14 @@ jobs:
           RESUME_PDF_TOKEN: ${{ secrets.RESUME_PDF_TOKEN }}
           RESUME_EMAIL: ${{ secrets.RESUME_EMAIL }}
           RESUME_PHONE: ${{ secrets.RESUME_PHONE }}
-        run: python3 scripts/htmtopdf.py --pdf-source resume_ats.html
+        run: python3 scripts/htmtopdf.py --pdf-source resume_ats.html --docx resume_ats.docx
 
-      # Step 6: Commit and push index.html changes (last-updated date, download link)
+      # Step 7: Validate the regenerated index.html before committing or deploying it
+      # (the same html-validate check as the pre-commit hook, which CI doesn't run)
+      - name: Validate index.html
+        run: npx --yes html-validate index.html
+
+      # Step 8: Commit and push index.html changes (last-updated date, download links)
       - name: Commit and Push index.html changes
         run: |
           git config user.name "github-actions[bot]"
@@ -78,7 +87,7 @@ jobs:
             git push
           fi
 
-      # Step 7: Prepare and deploy GitHub Pages artifact
+      # Step 9: Prepare and deploy GitHub Pages artifact
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

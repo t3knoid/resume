@@ -1,1 +1,6 @@
 resume_ats.html
+resume_ats.docx
+# Generated resumes contain contact details
+Frank_Refol_*.pdf
+Frank_Refol_*.docx
+__pycache__/

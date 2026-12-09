@@ -8,12 +8,12 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 })(window,document,'script','dataLayer','GTM-5NG2KTTC');</script>
 <!-- End Google Tag Manager -->
     <title>Frank Refol Resume</title>
-    <meta charset="utf-8"/>
-    <meta content="Senior DevOps and infrastructure automation engineer with extensive experience building and operating shared engineering platforms across hybrid Windows and Linux environments. Strengths include infrastructure-as-code, CI/CD systems, identity and access management, observability, and developer tooling. Proven record of reducing manual operations, standardizing critical systems, and improving the reliability and security of enterprise software delivery in collaboration with engineering, security, and operations teams." name="description"/>
-    <meta content="Resume, DevOps, Developer, Automation, Ansible, Application, Systems, Engineer, Linux, Windows, TeamCity, GitHub, Git, Jenkins, Docker, vSphere, ESXi, containerization, Software, C#, Java, Python" name="keywords"/>
-    <meta content="Francis Refol" name="author"/>
-    <meta content="Frank Refol" name="creator"/>
-    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <meta charset="utf-8">
+    <meta content="Senior DevOps and infrastructure automation engineer with extensive experience building and operating shared engineering platforms across hybrid Windows and Linux environments. Strengths include infrastructure-as-code, CI/CD systems, identity and access management, observability, and developer tooling. Proven record of reducing manual operations, standardizing critical systems, and improving the reliability and security of enterprise software delivery in collaboration with engineering, security, and operations teams." name="description">
+    <meta content="Resume, DevOps, Developer, Automation, Ansible, Application, Systems, Engineer, Linux, Windows, TeamCity, GitHub, Git, Jenkins, Docker, vSphere, ESXi, containerization, Software, C#, Java, Python" name="keywords">
+    <meta content="Francis Refol" name="author">
+    <meta content="Frank Refol" name="creator">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
     <!-- small inline critical CSS to reduce render-blocking and speed FCP/LCP -->
     <style>
       :root { --main-color: #272829 }
@@ -26,14 +26,16 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       a:hover { text-decoration-color: currentColor; color: #067ded }
       a:focus { outline: 3px solid rgba(5,99,187,0.18); outline-offset: 2px }
       .last-updated, .footer .last-updated { color: #111111 !important }
+      /* Google Tag Manager <noscript> frame: kept hidden without an inline style (html-validate no-inline-style) */
+      .gtm-frame { display: none; visibility: hidden }
     </style>
-    <link as="style" href="assets/css/style.css" onload="this.onload=null;this.rel='stylesheet'" rel="preload"/>
-    <link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%92%BB%3C/text%3E%3C/svg%3E" rel="icon"/>
-    <link href="assets/css/print.css" media="print" rel="stylesheet" type="text/css"/>
+    <link as="style" href="assets/css/style.css" onload="this.onload=null;this.rel='stylesheet'" rel="preload">
+    <link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%92%BB%3C/text%3E%3C/svg%3E" rel="icon">
+    <link href="assets/css/print.css" media="print" rel="stylesheet" type="text/css">
   </head>
   <body>
     <!-- Google Tag Manager (noscript) -->
-      <noscript><iframe height="0" src="https://www.googletagmanager.com/ns.html?id=GTM-5NG2KTTC" style="display:none;visibility:hidden" width="0"></iframe></noscript>
+      <noscript><iframe class="gtm-frame" height="0" src="https://www.googletagmanager.com/ns.html?id=GTM-5NG2KTTC" title="Google Tag Manager" width="0"></iframe></noscript>
     <!-- End Google Tag Manager (noscript) -->
     <div class="container">
       <main id="main">
@@ -203,7 +205,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           <div class="download">
             <div class="last-updated">Last updated: November 10, 2026</div>
             <div class="download-links">
-              <a data-resume="aHR0cHM6Ly9ob21lbGFic3RvcmUxLnoxMy53ZWIuY29yZS53aW5kb3dzLm5ldC9GcmFua19SZWZvbF9SZXN1bWVfbGF0ZXN0XzE4ODk2MmIwNmEyYjViNWYucGRm" href="#" id="download-resume">download</a>
+              <a data-resume="aHR0cHM6Ly9ob21lbGFic3RvcmUxLnoxMy53ZWIuY29yZS53aW5kb3dzLm5ldC9GcmFua19SZWZvbF9SZXN1bWVfbGF0ZXN0XzE4ODk2MmIwNmEyYjViNWYucGRm" href="#" id="download-resume">download PDF</a>
+              | <a data-resume="aHR0cHM6Ly9ob21lbGFic3RvcmUxLnoxMy53ZWIuY29yZS53aW5kb3dzLm5ldC9GcmFua19SZWZvbF9SZXN1bWVfbGF0ZXN0XzE4ODk2MmIwNmEyYjViNWYuZG9jeA==" href="#" id="download-resume-docx">download Word</a>
             </div>
           </div>
         </section>
@@ -212,16 +215,16 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
   <script>
     document.addEventListener('DOMContentLoaded', function () {
-      var el = document.getElementById('download-resume');
-      if (!el) return;
-      el.addEventListener('click', function (e) {
-        e.preventDefault();
-        try {
-          var url = atob(this.dataset.resume);
-          window.location.href = url;
-        } catch (err) {
-          console.error('Failed to decode URL', err);
-        }
+      document.querySelectorAll('a[data-resume]').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+          e.preventDefault();
+          try {
+            var url = atob(this.dataset.resume);
+            window.location.href = url;
+          } catch (err) {
+            console.error('Failed to decode URL', err);
+          }
+        });
       });
     });
   </script>
