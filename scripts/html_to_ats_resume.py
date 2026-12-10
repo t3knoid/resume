@@ -38,6 +38,29 @@ def as_sentence(text):
     return text if not text or text[-1] in ".!?" else text + "."
 
 
+# Full state names for the ATS resume: SmartRecruiters fills the city from "Purchase, NY"
+# but drops a two-letter state code. index.html keeps the short form.
+US_STATES = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California",
+    "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia",
+    "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois",
+    "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana",
+    "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota",
+    "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada",
+    "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York",
+    "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon",
+    "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota",
+    "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia",
+    "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
+}
+
+
+def expand_state(location):
+    """'Purchase, NY' -> 'Purchase, New York'; anything else is returned unchanged."""
+    city, sep, state = location.rpartition(", ")
+    return f"{city}, {US_STATES[state]}" if sep and state in US_STATES else location
+
+
 HYPHENATED = re.compile(r"\S*\w-\w\S*")
 
 
@@ -184,7 +207,7 @@ def main():
         if company:
             meta.append(clean_text(company.get_text()))
         if location:
-            meta.append(clean_text(location.get_text()))
+            meta.append(expand_state(clean_text(location.get_text())))
         if dates:
             # Start and end dates, e.g. "Jul 2022 – Aug 2024"
             meta.append(" – ".join(clean_text(d.get_text()) for d in dates))
@@ -261,9 +284,20 @@ def main():
 
         # Only the entries, not the section's own "Education" heading
         for entry in education_section.find_all("p"):
-            p = ats.new_tag("p")
-            p.string = clean_text(entry.get_text())
-            sec.append(p)
+            degree = entry.select_one(".resume-degree")
+            major = entry.select_one(".resume-major")
+            school = entry.select_one(".resume-school")
+            if degree and school:
+                # "Degree, Major" then the school on its own line. SmartRecruiters reads
+                # "Bachelor of Science in Computer Engineering" as one Major, leaving Degree blank.
+                lines = [", ".join(clean_text(el.get_text()) for el in (degree, major) if el),
+                         clean_text(school.get_text())]
+            else:
+                lines = [clean_text(entry.get_text())]
+            for line in lines:
+                p = ats.new_tag("p")
+                p.string = line
+                sec.append(p)
         body.append(sec)
 
     # ----- WRITE OUTPUT -----
